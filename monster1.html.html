@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>GeoChase — Neon Protocol</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --neon-cyan: #00f5ff;
+      --neon-red: #ff003c;
+      --neon-orange: #ff6a00;
+      --neon-green: #39ff14;
+      --dark-bg: #050a0f;
+      --grid-color: rgba(0, 245, 255, 0.06);
+      --panel-bg: rgba(0, 10, 20, 0.85);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--dark-bg);
+      font-family: 'Share Tech Mono', monospace;
+      color: var(--neon-cyan);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: crosshair;
+    }
+
+    /* ─── CRT / scanline overlay ─── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.08) 2px,
+        rgba(0, 0, 0, 0.08) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* ─── animated bg grid ─── */
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(var(--grid-color) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+      animation: gridShift 20s linear infinite;
+    }
+
+    @keyframes gridShift {
+      0%   { background-position: 0 0; }
+      100% { background-position: 40px 40px; }
+    }
+
+    /* ─── INTRO SCREEN ─── */
+    #introScreen {
+      position: fixed; inset: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: var(--dark-bg);
+    }
+
+    .intro-glitch-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(2.5rem, 6vw, 5rem);
+      font-weight: 900;
+      color: var(--neon-cyan);
+      text-shadow:
+        0 0 10px var(--neon-cyan),
+        0 0 40px var(--neon-cyan),
+        0 0 80px var(--neon-cyan);
+      letter-spacing: 0.15em;
+      animation: glitch 3s infinite;
+      position: relative;
+    }
+
+    .intro-glitch-title::before,
+    .intro-glitch-title::after {
+      content: 'GEOCHASE';
+      position: absolute; left: 0; top: 0;
+      width: 100%; height: 100%;
+    }
+    .intro-glitch-title::before {
+      color: var(--neon-red);
+      animation: glitch-r 3s infinite;
+      clip-path: polygon(0 30%, 100% 30%, 100% 50%, 0 50%);
+      transform: translateX(-3px);
+    }
+    .intro-glitch-title::after {
+      color: var(--neon-green);
+      animation: glitch-g 3s infinite;
+      clip-path: polygon(0 60%, 100% 60%, 100% 80%, 0 80%);
+      transform: translateX(3px);
+    }
+
+    @keyframes glitch {
+      0%, 90%, 100% { transform: translate(0); }
+      92% { transform: translate(-2px, 1px); }
+      94% { transform: translate(2px, -1px); }
+      96% { transform: translate(-1px, 2px); }
+    }
+    @keyframes glitch-r {
+      0%, 90%, 100% { opacity: 0; }
+      92%, 96% { opacity: 0.8; transform: translateX(-4px); }
+    }
+    @keyframes glitch-g {
+      0%, 90%, 100% { opacity: 0; }
+      94%, 98% { opacity: 0.8; transform: translateX(4px); }
+    }
+
+    .intro-subtitle {
+      margin-top: 1rem;
+      font-size: 0.9rem;
+      letter-spacing: 0.4em;
+      color: rgba(0, 245, 255, 0.5);
+      text-transform: uppercase;
+    }
+
+    .intro-hint {
+      margin-top: 3rem;
+      font-size: 0.85rem;
+      letter-spacing: 0.3em;
+      color: var(--neon-orange);
+      text-shadow: 0 0 10px var(--neon-orange);
+      animation: blink 1.2s step-end infinite;
+    }
+
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .scan-bar {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, var(--neon-cyan), transparent);
+      animation: scanDown 4s linear infinite;
+      box-shadow: 0 0 20px var(--neon-cyan);
+    }
+
+    @keyframes scanDown {
+      0%   { top: 0; opacity: 1; }
+      90%  { top: 100vh; opacity: 0.5; }
+      100% { top: 0; opacity: 0; }
+    }
+
+    /* ─── START SCREEN ─── */
+    #startScreen {
+      position: fixed; inset: 0;
+      z-index: 99;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(ellipse at center, rgba(0,30,50,0.9) 0%, var(--dark-bg) 70%);
+    }
+
+    .start-panel {
+      border: 1px solid var(--neon-cyan);
+      padding: 3rem 4rem;
+      position: relative;
+      text-align: center;
+      box-shadow:
+        0 0 20px rgba(0,245,255,0.2),
+        inset 0 0 20px rgba(0,245,255,0.05);
+      background: var(--panel-bg);
+      animation: fadeInUp 0.6s ease;
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .start-panel::before,
+    .start-panel::after {
+      content: '';
+      position: absolute;
+      width: 20px; height: 20px;
+      border-color: var(--neon-red);
+      border-style: solid;
+    }
+    .start-panel::before { top: -2px; left: -2px; border-width: 2px 0 0 2px; }
+    .start-panel::after  { bottom: -2px; right: -2px; border-width: 0 2px 2px 0; }
+
+    .start-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 2.5rem;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 20px var(--neon-cyan);
+      letter-spacing: 0.1em;
+    }
+
+    .start-divider {
+      margin: 1.2rem 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--neon-cyan), transparent);
+    }
+
+    .start-info {
+      font-size: 0.85rem;
+      line-height: 2;
+      color: rgba(0,245,255,0.7);
+      letter-spacing: 0.05em;
+    }
+
+    .start-info span { color: var(--neon-orange); }
+
+    .start-cta {
+      margin-top: 2rem;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.3em;
+      color: var(--neon-green);
+      text-shadow: 0 0 15px var(--neon-green);
+      animation: blink 1s step-end infinite;
+    }
+
+    /* ─── GAME WRAPPER ─── */
+    #gameWrapper {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100vw; height: 100vh;
+      position: relative;
+      z-index: 10;
+    }
+
+    /* ─── HUD ─── */
+    #hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 720px;
+      padding: 0.5rem 1rem;
+      margin-bottom: 0.5rem;
+      background: rgba(0,10,20,0.7);
+      border: 1px solid rgba(0,245,255,0.2);
+      font-size: 0.75rem;
+      letter-spacing: 0.1em;
+    }
+
+    .hud-label { color: rgba(0,245,255,0.4); }
+    .hud-value { color: var(--neon-cyan); font-weight: bold; }
+    .hud-danger { color: var(--neon-red); text-shadow: 0 0 8px var(--neon-red); }
+
+    /* ─── CANVAS ─── */
+    #gameCanvas {
+      display: block;
+      image-rendering: pixelated;
+      border: 1px solid rgba(0,245,255,0.3);
+      box-shadow:
+        0 0 0 1px rgba(0,245,255,0.1),
+        0 0 30px rgba(0,245,255,0.15),
+        0 0 80px rgba(0,245,255,0.05);
+      border-radius: 4px;
+    }
+
+    /* ─── CONTROLS HINT ─── */
+    #controls {
+      display: flex;
+      gap: 1.5rem;
+      margin-top: 0.6rem;
+      font-size: 0.65rem;
+      color: rgba(0,245,255,0.35);
+      letter-spacing: 0.1em;
+    }
+
+    /* ─── GAME OVER OVERLAY ─── */
+    #gameOverOverlay {
+      position: fixed; inset: 0;
+      z-index: 200;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.85);
+    }
+
+    .go-box {
+      border: 1px solid var(--neon-red);
+      padding: 3rem 5rem;
+      text-align: center;
+      background: rgba(20,0,5,0.9);
+      box-shadow:
+        0 0 40px rgba(255,0,60,0.3),
+        inset 0 0 40px rgba(255,0,60,0.05);
+      animation: fadeInUp 0.4s ease;
+    }
+
+    .go-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 3.5rem;
+      font-weight: 900;
+      color: var(--neon-red);
+      text-shadow: 0 0 20px var(--neon-red), 0 0 60px var(--neon-red);
+      letter-spacing: 0.1em;
+      animation: glitch 1s infinite;
+    }
+
+    .go-sub {
+      margin-top: 0.8rem;
+      font-size: 0.85rem;
+      color: rgba(255,0,60,0.6);
+      letter-spacing: 0.3em;
+    }
+
+    .go-stat {
+      margin-top: 1.5rem;
+      font-size: 1.1rem;
+      color: var(--neon-cyan);
+    }
+
+    .go-restart {
+      margin-top: 2rem;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.3em;
+      color: var(--neon-green);
+      text-shadow: 0 0 15px var(--neon-green);
+      animation: blink 1s step-end infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── INTRO ── -->
+  <div id="introScreen">
+    <div class="scan-bar"></div>
+    <div class="intro-glitch-title">GEOCHASE</div>
+    <div class="intro-subtitle">Neon Protocol v2.0</div>
+    <div class="intro-hint">[ PRESS ANY KEY ]</div>
+  </div>
+
+  <!-- ── START ── -->
+  <div id="startScreen">
+    <div class="start-panel">
+      <div class="start-title">INITIALIZE</div>
+      <div class="start-divider"></div>
+      <div class="start-info">
+        <span>W A S D</span> — MOVE AGENT<br>
+        <span>MONSTER</span> — TRACKS YOU VIA BFS<br>
+        <span>OBJECTIVE</span> — SURVIVE AS LONG AS POSSIBLE
+      </div>
+      <div class="start-cta">[ PRESS ENTER TO DEPLOY ]</div>
+    </div>
+  </div>
+
+  <!-- ── GAME ── -->
+  <div id="gameWrapper">
+    <div id="hud">
+      <div><span class="hud-label">SYS // </span><span class="hud-value">GEOCHASE</span></div>
+      <div><span class="hud-label">TIME // </span><span class="hud-value" id="hudTimer">00:00</span></div>
+      <div><span class="hud-label">THREAT // </span><span class="hud-danger" id="hudDist">—</span></div>
+      <div><span class="hud-label">STATUS // </span><span class="hud-value" id="hudStatus">ACTIVE</span></div>
+    </div>
+    <canvas id="gameCanvas" width="640" height="640"></canvas>
+    <div id="controls">
+      <span>W — UP</span><span>S — DOWN</span><span>A — LEFT</span><span>D — RIGHT</span>
+    </div>
+  </div>
+
+  <!-- ── GAME OVER ── -->
+  <div id="gameOverOverlay">
+    <div class="go-box">
+      <div class="go-title">TERMINATED</div>
+      <div class="go-sub">AGENT NEUTRALIZED</div>
+      <div class="go-stat">SURVIVAL TIME: <span id="goTime" style="color:var(--neon-orange)">—</span></div>
+      <div class="go-restart">[ PRESS R TO RESTART ]</div>
+    </div>
+  </div>
+
+  <script>
+  // ─── MAP ───────────────────────────────────────────────────────────
+  const map = [
+    [0,0,1,0,0,1,1,0,0,0,1,1,0,0,1,0,0,1,0,0],
+    [0,0,1,0,0,0,0,0,0,1,0,0,0,1,0,0,1,0,1,0],
+    [1,0,0,0,1,1,0,0,1,0,0,1,0,0,0,0,1,0,0,1],
+    [0,1,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0],
+    [0,0,0,0,1,0,1,0,1,0,0,0,0,0,1,0,0,0,0,0],
+    [0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0],
+    [1,0,0,1,0,1,1,0,0,0,0,0,0,0,0,0,1,0,1,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0],
+    [1,1,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0],
+    [0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1],
+    [0,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0],
+    [0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,1,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1],
+    [0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0],
+    [1,0,0,0,1,1,0,0,1,0,0,1,0,0,0,0,1,0,0,1],
+    [0,1,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0],
+    [0,0,0,0,1,0,1,0,1,0,0,0,0,0,1,0,0,0,0,0],
+    [0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+  ];
+
+  const ROWS = 20, COLS = 20;
+  const TILE = 32; // canvas 640 / 20
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  let human   = { x: 1, y: 0 };
+  let monster = { x: 18, y: 19 };
+  let gameActive = false;
+  let startTime = null;
+  let monsterInterval = null;
+  let animFrame = null;
+
+  // ─── RENDER ─────────────────────────────────────────────────────
+  function draw() {
+    // Background
+    ctx.fillStyle = '#050a0f';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const x = c * TILE, y = r * TILE;
+
+        if (map[r][c] === 1) {
+          // Obstacle – glowing block
+          ctx.fillStyle = '#0a1828';
+          ctx.fillRect(x, y, TILE, TILE);
+
+          // inner highlight
+          ctx.strokeStyle = 'rgba(0,245,255,0.15)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+
+          // corner accents
+          ctx.strokeStyle = 'rgba(0,245,255,0.4)';
+          ctx.lineWidth = 1.5;
+          drawCornerAccent(ctx, x + 2, y + 2, 5);
+          drawCornerAccentBR(ctx, x + TILE - 2, y + TILE - 2, 5);
+        } else {
+          // Floor
+          ctx.fillStyle = '#07111a';
+          ctx.fillRect(x, y, TILE, TILE);
+
+          // subtle grid line
+          ctx.strokeStyle = 'rgba(0,245,255,0.04)';
+          ctx.lineWidth = 0.5;
+          ctx.strokeRect(x, y, TILE, TILE);
+        }
+      }
+    }
+
+    drawPlayer();
+    drawMonster();
+  }
+
+  function drawCornerAccent(ctx, x, y, size) {
+    ctx.beginPath(); ctx.moveTo(x, y + size); ctx.lineTo(x, y); ctx.lineTo(x + size, y);
+    ctx.stroke();
+  }
+  function drawCornerAccentBR(ctx, x, y, size) {
+    ctx.beginPath(); ctx.moveTo(x, y - size); ctx.lineTo(x, y); ctx.lineTo(x - size, y);
+    ctx.stroke();
+  }
+
+  function drawPlayer() {
+    const px = human.x * TILE + TILE / 2;
+    const py = human.y * TILE + TILE / 2;
+    const r = TILE * 0.3;
+    const t = Date.now() / 1000;
+    const pulse = 0.85 + 0.15 * Math.sin(t * 4);
+
+    // outer glow ring
+    const glowGrad = ctx.createRadialGradient(px, py, 0, px, py, r * 3);
+    glowGrad.addColorStop(0, 'rgba(0,245,255,0.15)');
+    glowGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = glowGrad;
+    ctx.beginPath();
+    ctx.arc(px, py, r * 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // body
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = '#00f5ff';
+    ctx.fillStyle = '#00f5ff';
+    ctx.beginPath();
+    ctx.arc(px, py, r * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // crosshair inside
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#050a0f';
+    ctx.lineWidth = 1.5;
+    const hs = r * 0.45;
+    ctx.beginPath();
+    ctx.moveTo(px - hs, py); ctx.lineTo(px + hs, py);
+    ctx.moveTo(px, py - hs); ctx.lineTo(px, py + hs);
+    ctx.stroke();
+  }
+
+  function drawMonster() {
+    const mx = monster.x * TILE + TILE / 2;
+    const my = monster.y * TILE + TILE / 2;
+    const r = TILE * 0.32;
+    const t = Date.now() / 1000;
+    const pulse = 0.85 + 0.15 * Math.sin(t * 6 + 1.5);
+
+    // outer glow
+    const glowGrad = ctx.createRadialGradient(mx, my, 0, mx, my, r * 3.5);
+    glowGrad.addColorStop(0, 'rgba(255,0,60,0.2)');
+    glowGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = glowGrad;
+    ctx.beginPath();
+    ctx.arc(mx, my, r * 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // body diamond shape
+    ctx.shadowBlur = 25;
+    ctx.shadowColor = '#ff003c';
+    ctx.fillStyle = '#ff003c';
+    ctx.beginPath();
+    const s = r * pulse;
+    ctx.moveTo(mx,     my - s);
+    ctx.lineTo(mx + s, my    );
+    ctx.lineTo(mx,     my + s);
+    ctx.lineTo(mx - s, my    );
+    ctx.closePath();
+    ctx.fill();
+
+    // inner cross
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 1;
+    const hs = r * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(mx - hs, my); ctx.lineTo(mx + hs, my);
+    ctx.moveTo(mx, my - hs); ctx.lineTo(mx, my + hs);
+    ctx.stroke();
+  }
+
+  // ─── BFS ─────────────────────────────────────────────────────────
+  function findPath(start, end) {
+    const queue = [{ x: start.x, y: start.y, path: [] }];
+    const visited = new Set();
+    visited.add(`${start.x},${start.y}`);
+    const dirs = [[0,-1],[0,1],[-1,0],[1,0]];
+
+    while (queue.length) {
+      const { x, y, path } = queue.shift();
+      if (x === end.x && y === end.y) return path;
+
+      for (const [dx, dy] of dirs) {
+        const nx = x + dx, ny = y + dy;
+        const key = `${nx},${ny}`;
+        if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS
+            && map[ny][nx] === 0 && !visited.has(key)) {
+          visited.add(key);
+          queue.push({ x: nx, y: ny, path: [...path, { x: nx, y: ny }] });
+        }
+      }
+    }
+    return [];
+  }
+
+  // ─── MOVEMENT ────────────────────────────────────────────────────
+  function move(dir) {
+    if (!gameActive) return;
+    let nx = human.x, ny = human.y;
+    if (dir === 'up')    ny--;
+    if (dir === 'down')  ny++;
+    if (dir === 'left')  nx--;
+    if (dir === 'right') nx++;
+
+    if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && map[ny][nx] === 0) {
+      human.x = nx; human.y = ny;
+    }
+    checkCollision();
+  }
+
+  function moveMonster() {
+    if (!gameActive) return;
+    const path = findPath(monster, human);
+    if (path.length > 0) {
+      monster.x = path[0].x;
+      monster.y = path[0].y;
+    }
+    updateHUD();
+    checkCollision();
+  }
+
+  function checkCollision() {
+    if (monster.x === human.x && monster.y === human.y) {
+      triggerGameOver();
+    }
+  }
+
+  // ─── HUD ─────────────────────────────────────────────────────────
+  function updateHUD() {
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
+    const ss = String(elapsed % 60).padStart(2, '0');
+    document.getElementById('hudTimer').textContent = `${mm}:${ss}`;
+
+    const dist = Math.abs(monster.x - human.x) + Math.abs(monster.y - human.y);
+    const el = document.getElementById('hudDist');
+    el.textContent = dist + ' TILES';
+    el.className = dist <= 3 ? 'hud-danger' : 'hud-value';
+  }
+
+  // ─── LOOP ─────────────────────────────────────────────────────────
+  function gameLoop() {
+    draw();
+    animFrame = requestAnimationFrame(gameLoop);
+  }
+
+  // ─── GAME OVER ────────────────────────────────────────────────────
+  function triggerGameOver() {
+    gameActive = false;
+    clearInterval(monsterInterval);
+    cancelAnimationFrame(animFrame);
+
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
+    const ss = String(elapsed % 60).padStart(2, '0');
+    document.getElementById('goTime').textContent = `${mm}:${ss}`;
+    document.getElementById('gameOverOverlay').style.display = 'flex';
+  }
+
+  // ─── INIT ─────────────────────────────────────────────────────────
+  function startGame() {
+    human   = { x: 1, y: 0 };
+    monster = { x: 18, y: 19 };
+    gameActive = true;
+    startTime = Date.now();
+    document.getElementById('hudStatus').textContent = 'ACTIVE';
+    document.getElementById('gameOverOverlay').style.display = 'none';
+    clearInterval(monsterInterval);
+    monsterInterval = setInterval(moveMonster, 420);
+    cancelAnimationFrame(animFrame);
+    gameLoop();
+  }
+
+  // ─── STAGE CONTROL ────────────────────────────────────────────────
+  let stage = 0;
+  document.addEventListener('keydown', (e) => {
+    if (stage === 0) {
+      document.getElementById('introScreen').style.display = 'none';
+      document.getElementById('startScreen').style.display = 'flex';
+      stage = 1;
+
+    } else if (stage === 1 && e.key === 'Enter') {
+      document.getElementById('startScreen').style.display = 'none';
+      document.getElementById('gameWrapper').style.display = 'flex';
+      stage = 2;
+      startGame();
+
+    } else if (stage === 2) {
+      if (e.key === 'w') move('up');
+      if (e.key === 's') move('down');
+      if (e.key === 'a') move('left');
+      if (e.key === 'd') move('right');
+      if (e.key === 'r' || e.key === 'R') {
+        if (!gameActive) startGame();
+      }
+    }
+  });
+  </script>
+</body>
+</html>
