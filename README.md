@@ -1,5 +1,5 @@
 🌍 GeoChase
-GeoChase is a desktop-based 3D chase game inspired by Pac-Man and Temple Run, set in real-world locations such as Clement Town, Dehradun. A monster (AI) uses Dijkstra's algorithm to chase a human (player-controlled) through real road networks extracted from OpenStreetMap. The game offers immersive navigation, strategic AI movement, and map-based gameplay on a flat 3D plane.
+GeoChase is a desktop-based 3D chase game inspired by Pac-Man and Temple Run, set in real-world locations . A monster (AI) uses Dijkstra's algorithm to chase a human (player-controlled) through real road networks extracted from OpenStreetMap. The game offers immersive navigation, strategic AI movement, and map-based gameplay on a flat 3D plane.
 
 🎮 Features
 🌐 Real-world Map Integration
@@ -45,7 +45,7 @@ Installation:
 bash
 Copy
 Edit
-git clone https://github.com/garvit-sharma147/geochase.git
+
 cd geochase
 npm install
 npm start
@@ -69,12 +69,6 @@ Monster Pathfinding: The AI monster recalculates its shortest path to the player
 
 Chase Mechanics: If the monster reaches the player, the game ends.
 
-🌍 Supported Maps
-Clement Town, Dehradun (2 km radius)
-
-Graphic Era University area
-
-Race Course / Police Line zone
 
 🔧 Future Enhancements
 ✅ Add scoring system & power-ups
@@ -89,9 +83,6 @@ Race Course / Police Line zone
 
 🧑‍💻 Developers
 Created with ❤️ by:
--> Garvit Sharma
--> Vansh Rawat
--> Yuvraj Nagarkoti
 -> Shreyansh Mittal
 
 If you'd like to contribute or report a bug, please open an issue or pull request.
